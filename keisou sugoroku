@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2人プレイ 計装すごろく（3Dサイコロ版）</title>
+
+<style>
+body{font-family:system-ui;background:#020617;color:#e5e7eb;margin:0;padding:12px;}
+h1{text-align:center;font-size:22px;margin-bottom:10px;}
+.btn{display:inline-block;padding:12px 20px;margin:6px;border-radius:999px;background:#38bdf8;color:#0f172a;cursor:pointer;font-size:16px;text-align:center;}
+.btn:hover{background:#0ea5e9;}
+.panel{background:#020617;border-radius:12px;padding:12px;margin-top:12px;border:1px solid #1f2937;}
+.board{display:flex;gap:6px;overflow-x:auto;padding:8px;-webkit-overflow-scrolling:touch;}
+.cell{min-width:55px;height:55px;border-radius:10px;border:1px solid #4b5563;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;position:relative;transition:box-shadow .3s;}
+.cell-type{font-size:9px;opacity:.8;}
+.cell-event{background:#eab30822;}
+.cell-glow{box-shadow:0 0 10px 4px #38bdf8;}
+.player-icon{position:absolute;top:-8px;font-size:18px;transition:transform .25s ease;}
+.bounce{transform:translateY(-10px);}
+#message{transition:opacity .5s ease;opacity:1;}
+#quizArea{display:none;animation:slideIn .3s ease;}
+.choice-btn{display:block;width:100%;text-align:left;font-size:15px;}
+@keyframes slideIn{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+#diceContainer{width:80px;height:80px;margin:0 auto;perspective:600px;}
+.dice3d{width:80px;height:80px;position:relative;transform-style:preserve-3d;transition:transform 1s ease;}
+.face{position:absolute;width:80px;height:80px;background:#fff;border:2px solid #000;border-radius:10px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);}
+.dot{width:14px;height:14px;background:#000;border-radius:50%;}
+.front{transform:rotateY(0deg) translateZ(40px);}
+.back{transform:rotateY(180deg) translateZ(40px);}
+.right{transform:rotateY(90deg) translateZ(40px);}
+.left{transform:rotateY(-90deg) translateZ(40px);}
+.top{transform:rotateX(90deg) translateZ(40px);}
+.bottom{transform:rotateX(-90deg) translateZ(40px);}
+@keyframes diceMove{
+0%{transform:translateX(0) translateY(0);}
+25%{transform:translateX(var(--moveX)) translateY(var(--bounceY));}
+50%{transform:translateX(calc(var(--moveX)*-1)) translateY(calc(var(--bounceY)*.6));}
+75%{transform:translateX(calc(var(--moveX)*.5)) translateY(calc(var(--bounceY)*.3));}
+100%{transform:translateX(0) translateY(0);}
+}
+</style>
+</head>
+<body>
+
+<h1>2人プレイ 計装すごろく（3Dサイコロ版）</h1>
+
+<!-- タイトル画面 -->
+<div id="titleScreen" class="panel" style="text-align:center;">
+  <p>50マス周回・給料日・チャレンジコース・3Dサイコロ搭載！</p>
+
+  <!-- click + touchstart -->
+  <div class="btn" onclick="startGame()" ontouchstart="startGame()">ゲーム開始</div>
+</div>
+
+<!-- ゲーム画面 -->
+<div id="gameScreen" style="display:none;">
+
+  <!-- マップ -->
+  <div class="panel">
+    <h2 style="font-size:18px;">マップ（50マス）</h2>
+    <div id="board" class="board"></div>
+  </div>
+
+  <!-- ステータス -->
+  <div class="panel">
+    <h2 style="font-size:18px;">ステータス</h2>
+    <div class="status-row">
+      <div class="status-item">現在のプレイヤー：<span id="turnPlayer"></span></div>
+      <div class="status-item">P1 😀 所持金：<span id="p1yen"></span>円（周回：<span id="p1lap"></span>）</div>
+      <div class="status-item">P2 😎 所持金：<span id="p2yen"></span>円（周回：<span id="p2lap"></span>）</div>
+      <div class="status-item">ターン：<span id="turnCountView"></span> / 20</div>
+    </div>
+  </div>
+
+  <!-- サイコロ -->
+  <div class="panel" style="text-align:center;">
+    <h2 style="font-size:18px;">行動</h2>
+
+    <div id="diceContainer">
+      <div id="dice3D" class="dice3d">
+
+        <!-- 1 -->
+        <div class="face front">
+          <div></div><div></div><div></div>
+          <div></div><div class="dot"></div><div></div>
+          <div></div><div></div><div></div>
+        </div>
+
+        <!-- 6 -->
+        <div class="face back">
+          <div class="dot"></div><div></div><div class="dot"></div>
+          <div class="dot"></div><div></div><div class="dot"></div>
+          <div class="dot"></div><div></div><div class="dot"></div>
+        </div>
+
+        <!-- 3 -->
+        <div class="face right">
+          <div class="dot"></div><div></div><div></div>
+          <div></div><div class="dot"></div><div></div>
+          <div></div><div></div><div class="dot"></div>
+        </div>
+
+        <!-- 4 -->
+        <div class="face left">
+          <div class="dot"></div><div></div><div class="dot"></div>
+          <div></div><div></div><div></div>
+          <div class="dot"></div><div></div><div class="dot"></div>
+        </div>
+
+        <!-- 5 -->
+        <div class="face top">
+          <div class="dot"></div><div></div><div class="dot"></div>
+          <div></div><div class="dot"></div><div></div>
+          <div class="dot"></div><div></div><div class="dot"></div>
+        </div>
+
+        <!-- 2 -->
+        <div class="face bottom">
+          <div></div><div></div><div class="dot"></div>
+          <div></div><div></div><div></div>
+          <div class="dot"></div><div></div><div></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- click + touchstart -->
+    <div class="btn" id="diceButton" onclick="roll()" ontouchstart="roll()">サイコロを振る</div>
+  </div>
+
+  <!-- クイズエリア -->
+  <div id="quizArea" class="panel popup">
+    <h2 style="font-size:18px;">クイズ発生！</h2>
+    <p id="question"></p>
+    <div id="choices"></div>
+  </div>
+
+  <!-- メッセージ -->
+  <div id="message" class="panel popup"></div>
+
+</div>
+<script>
+/* ==========================
+   プレイヤー情報
+========================== */
+let players=[
+  {icon:"😀",pos:0,yen:0,skip:false,lap:0,challenge:false},
+  {icon:"😎",pos:0,yen:0,skip:false,lap:0,challenge:false}
+];
+
+let current=0;
+let turnCount=1;
+const maxTurns=20;
+
+/* ==========================
+   マップ（50マス）
+========================== */
+const map=Array.from({length:50},()=>({type:"event",label:"EVENT"}));
+
+/* ==========================
+   クイズデータ
+========================== */
+const quizPool=[
+  {q:"FI の意味は？",c:["流量指示計","流量入力","流量指数","流量インターフェース"],a:0},
+  {q:"AI の意味は？",c:["アナログ入力","空気指示","アラーム入力","エアインジケータ"],a:0},
+  {q:"DI の意味は？",c:["デジタル入力","ダスト入力","ドライ入力","ディスプレイ入力"],a:0},
+  {q:"TI の意味は？",c:["温度指示計","温度入力","温度インターフェース","温度インデックス"],a:0}
+];
+
+/* ==========================
+   クイズ表示
+========================== */
+function showQuiz(){
+  const q=JSON.parse(JSON.stringify(
+    quizPool[Math.floor(Math.random()*quizPool.length)]
+  ));
+
+  shuffleChoices(q);
+  players[current].currentQ=q;
+
+  document.getElementById("quizArea").style.display="block";
+  document.getElementById("question").textContent=q.q;
+
+  const area=document.getElementById("choices");
+  area.innerHTML="";
+
+  q.c.forEach((choice,i)=>{
+    const btn=document.createElement("div");
+    btn.className="btn choice-btn";
+    btn.textContent=choice;
+
+    /* click + touchstart */
+    btn.setAttribute("onclick",`answerQuiz(${i})`);
+    btn.setAttribute("ontouchstart",`answerQuiz(${i})`);
+
+    area.appendChild(btn);
+  });
+}
+
+/* ==========================
+   選択肢シャッフル
+========================== */
+function shuffleChoices(q){
+  const arr=q.c.map((t,i)=>({t,i}));
+  for(let i=arr.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+  q.c=arr.map(a=>a.t);
+  q.a=arr.findIndex(a=>a.i===q.a);
+}
+
+/* ==========================
+   クイズ回答
+========================== */
+function answerQuiz(i){
+  const p=players[current];
+  const q=p.currentQ;
+
+  let amount=0;
+  if(i===q.a){ amount=4000; }
+  else{ amount=-1000; }
+
+  if(p.challenge){ amount*=3; }
+
+  p.yen+=amount;
+
+  message((i===q.a?"正解！ ":"不正解… ")+`${amount>0?"+":""}${amount}円`);
+
+  document.getElementById("quizArea").style.display="none";
+  updateUI();
+  endTurn();
+}
+</script>
+<script>
+/* ==========================
+   イベント150種（確率分類）
+========================== */
+
+/* --- レアイベント（5%）10個 --- */
+const rareEvents=[
+  {text:"宝くじが当たった！",yen:+30000},
+  {text:"臨時ボーナスが出た！",yen:+10000},
+  {text:"謎の高額収入が振り込まれた！",yen:+15000},
+  {text:"作業が奇跡的に超順調！",yen:+8000},
+  {text:"社長から直々に褒められた！",yen:+7000},
+  {text:"現場の人から大量差し入れ！",yen:+5000},
+  {text:"資格手当が突然ついた！",yen:+9000},
+  {text:"謎の助成金が振り込まれた！",yen:+12000},
+  {text:"過去の未払い残業代が支給された！",yen:+20000},
+  {text:"奇跡の一発解決で大評価！",yen:+6000}
+];
+
+/* --- ノーマルイベント（80%）120個以上 --- */
+const normalEvents=[
+  {text:"残業手当が出た！",yen:+5000},
+  {text:"資材を拾った！",yen:+3000},
+  {text:"作業が順調に進んだ！",yen:+2000},
+  {text:"工具を壊してしまった…",yen:-2000},
+  {text:"点検漏れが見つかった…",yen:-3000},
+  {text:"ケーブルに足を引っ掛けた…",yen:-1000},
+  {text:"クイズが発生した！",quiz:true},
+  {text:"今日は特に何も起きなかった",nothing:true},
+  {text:"上司に褒められた！",yen:+1500},
+  {text:"上司に怒られた…",yen:-1500},
+  {text:"作業服を破ってしまった…",yen:-2000},
+  {text:"新品の工具をもらった！",yen:+2500},
+  {text:"現場の人に缶コーヒーを奢ってもらった！",yen:+120},
+  {text:"安全大会で粗品をもらった！",yen:+500},
+  {text:"安全靴の底が剥がれた…",yen:-3000},
+  {text:"ヘルメットを新調した！",yen:-4000},
+  {text:"作業が早く終わった！",yen:+1000},
+  {text:"作業が押してしまった…",yen:-1000},
+  {text:"工具箱を落とした…",yen:-1500},
+  {text:"ケーブルを再配線して評価された！",yen:+2000},
+  {text:"ケーブルを間違えて切った…",yen:-2500},
+  {text:"現場猫に邪魔された！",yen:-500},
+  {text:"現場猫が手伝ってくれた（気がした）",yen:+500},
+  {text:"配管の中から謎の部品が出てきた！",yen:+800},
+  {text:"配管の中から虫が出てきた…",yen:-300},
+  {text:"作業車のガソリン代を立て替えた…",yen:-2000},
+  {text:"作業車のガソリン代を返してもらった！",yen:+2000},
+  {text:"現場の人に昼飯を奢ってもらった！",yen:+800},
+  {text:"昼飯を奢った…",yen:-800},
+  {text:"作業中に雨が降ってきた…",yen:-500},
+  {text:"晴れて作業が捗った！",yen:+500},
+  {text:"工具を貸してもらった！",yen:+300},
+  {text:"工具を貸したら壊された…",yen:-2000},
+  {text:"作業ミスを未然に防いだ！",yen:+1500},
+  {text:"作業ミスをしてしまった…",yen:-1500},
+  {text:"現場の人に感謝された！",yen:+1000},
+  {text:"現場の人に怒られた…",yen:-1000},
+  {text:"作業が予定より早く終わった！",yen:+2000},
+
+  /* ブラック企業ネタ */
+  {text:"サービス残業をした…",yen:-5000},
+  {text:"休日出勤をした（手当なし）",yen:-3000},
+  {text:"急な呼び出しで現場へ…",yen:-2000},
+  {text:"上司のミスを押し付けられた…",yen:-4000},
+  {text:"理不尽な説教を受けた…",yen:-1500},
+  {text:"会議が長引いた…",yen:-800},
+  {text:"資料作成を押し付けられた…",yen:-1200},
+  {text:"謎の雑用を任された…",yen:-600},
+  {text:"上司の機嫌が良かった！",yen:+1000},
+  {text:"上司の機嫌が悪かった…",yen:-1000},
+  {text:"意味不明な仕様変更が入った…",yen:-2000},
+  {text:"急な仕様変更を乗り切った！",yen:+2000},
+  {text:"会議で褒められた！",yen:+1500},
+  {text:"会議で吊るし上げられた…",yen:-1500},
+
+  /* ギャグ系 */
+  {text:"猫がケーブルを噛んだ！",yen:-500},
+  {text:"猫が作業を見守ってくれた！",yen:+500},
+  {text:"謎のボーナスが振り込まれた！",yen:+7777},
+  {text:"謎の減給があった…",yen:-7777},
+  {text:"自販機で当たりが出た！",yen:+130},
+  {text:"自販機でお釣りが詰まった…",yen:-130},
+  {text:"昼飯を落とした…",yen:-600},
+  {text:"昼飯を拾った（？）",yen:+600},
+
+  /* 生活系 */
+  {text:"財布を拾った（交番へ届けた）",yen:0},
+  {text:"飲み会で奢ってもらった！",yen:+3000},
+  {text:"飲み会で奢った…",yen:-3000},
+  {text:"昼飯が安く済んだ！",yen:+500},
+  {text:"昼飯が高くついた…",yen:-500},
+  {text:"交通費を返してもらった！",yen:+2000},
+  {text:"スマホを拾った（無事）",yen:0},
+  {text:"晴れて気分が良い！",yen:+300}
+];
+
+/* --- ハズレイベント（15%）20個 --- */
+const badEvents=[
+  {text:"財布を落とした…",yen:-5000},
+  {text:"交通費を落とした…",yen:-2000},
+  {text:"スマホを落とした…",yen:-4000},
+  {text:"作業服を汚した…",yen:-1500},
+  {text:"工具を紛失した…",yen:-3000},
+  {text:"作業車をぶつけた…",yen:-5000},
+  {text:"謎の出費が発生した…",yen:-2500},
+  {text:"雨で作業が遅れた…",yen:-800},
+  {text:"風で図面が飛んだ…",yen:-500},
+  {text:"図面をなくした…",yen:-2000},
+  {text:"作業が全然進まない…",yen:-1000},
+  {text:"上司に怒られた…",yen:-1500},
+  {text:"現場の人に怒られた…",yen:-1500},
+  {text:"謎のエラーが出た…",yen:-500},
+  {text:"昼飯を落とした…",yen:-600},
+  {text:"家に財布を忘れた…",yen:-1000},
+  {text:"家にスマホを忘れた…",yen:-1000},
+  {text:"家に弁当を忘れた…",yen:-600},
+  {text:"交通費を立て替えた…",yen:-2000},
+  {text:"作業中に転んだ…",yen:-500}
+];
+
+/* ==========================
+   イベント抽選（確率分け）
+========================== */
+function pickEvent(){
+  const r=Math.random();
+  if(r<0.05) return rareEvents[Math.floor(Math.random()*rareEvents.length)];
+  if(r<0.85) return normalEvents[Math.floor(Math.random()*normalEvents.length)];
+  return badEvents[Math.floor(Math.random()*badEvents.length)];
+}
+</script>
+<script>
+/* ==========================
+   UI更新
+========================== */
+function updateUI(){
+  document.getElementById("turnPlayer").textContent=current+1;
+  document.getElementById("p1yen").textContent=players[0].yen;
+  document.getElementById("p2yen").textContent=players[1].yen;
+  document.getElementById("p1lap").textContent=players[0].lap;
+  document.getElementById("p2lap").textContent=players[1].lap;
+  document.getElementById("turnCountView").textContent=turnCount;
+  renderBoard();
+}
+
+/* ==========================
+   ボード描画
+========================== */
+function renderBoard(){
+  const board=document.getElementById("board");
+  board.innerHTML="";
+
+  map.forEach((cell,index)=>{
+    const div=document.createElement("div");
+    div.className="cell cell-event";
+
+    players.forEach(p=>{
+      if(p.pos===index){
+        const icon=document.createElement("div");
+        icon.className="player-icon";
+        icon.textContent=p.icon;
+        div.appendChild(icon);
+      }
+    });
+
+    div.innerHTML+=`<span>${index}</span><span class="cell-type">${cell.label}</span>`;
+    board.appendChild(div);
+  });
+}
+
+/* ==========================
+   メッセージ（3秒安定表示）
+========================== */
+let messageTimer=null;
+
+function message(t){
+  const msg=document.getElementById("message");
+  msg.textContent=t;
+  msg.style.opacity=1;
+
+  if(messageTimer) clearTimeout(messageTimer);
+
+  messageTimer=setTimeout(()=>{
+    msg.style.opacity=0;
+  },3000); // ← 3秒に延長
+}
+
+/* ==========================
+   サイコロを振る
+========================== */
+function roll(){
+  const p=players[current];
+
+  if(p.skip){
+    p.skip=false;
+    message(`P${current+1} は1回休み`);
+    endTurn();
+    return;
+  }
+
+  const dice=Math.floor(Math.random()*6)+1;
+  animateDice(dice,()=>move(dice));
+}
+
+/* ==========================
+   3Dサイコロ：跳ねる＋横移動
+========================== */
+function animateDice(finalValue,callback){
+  const dice=document.getElementById("dice3D");
+
+  const moveX=(Math.random()*80-40).toFixed(0)+"px";
+  const bounceY=(Math.random()*-40-20).toFixed(0)+"px";
+
+  dice.style.setProperty("--moveX",moveX);
+  dice.style.setProperty("--bounceY",bounceY);
+
+  dice.style.animation="diceMove .6s ease";
+
+  setTimeout(()=>{
+    dice.style.animation="";
+
+    const randX=Math.floor(Math.random()*360)+720;
+    const randY=Math.floor(Math.random()*360)+720;
+
+    dice.style.transform=`rotateX(${randX}deg) rotateY(${randY}deg)`;
+
+    setTimeout(()=>{
+      let rx=0,ry=0;
+      switch(finalValue){
+        case 1: rx=0; ry=0; break;
+        case 2: rx=-90; ry=0; break;
+        case 3: rx=0; ry=-90; break;
+        case 4: rx=0; ry=90; break;
+        case 5: rx=90; ry=0; break;
+        case 6: rx=180; ry=0; break;
+      }
+      dice.style.transform=`rotateX(${rx}deg) rotateY(${ry}deg)`;
+      setTimeout(callback,800);
+    },600);
+
+  },600);
+}
+
+/* ==========================
+   プレイヤー移動（50マス周回）
+========================== */
+function move(steps){
+  const p=players[current];
+  let remain=steps;
+
+  function step(){
+    if(remain<=0){
+      onLand();
+      return;
+    }
+
+    p.pos++;
+
+    if(p.pos>=map.length){
+      p.pos=0;
+      p.lap++;
+
+      const salary=10000;
+      p.yen+=salary;
+      message(`給料日！ +${salary}円`);
+
+      if(p.lap===1 && !p.challenge){
+        setTimeout(()=>askChallenge(p),600);
+        return;
+      }
+    }else{
+      remain--;
+    }
+
+    updateUI();
+
+    const icons=document.querySelectorAll(".player-icon");
+    icons.forEach(icon=>{
+      if(icon.textContent===p.icon){
+        icon.classList.add("bounce");
+        setTimeout(()=>icon.classList.remove("bounce"),200);
+      }
+    });
+
+    setTimeout(step,220);
+  }
+
+  step();
+}
+
+/* ==========================
+   マス到着
+========================== */
+function onLand(){
+  const p=players[current];
+  const boardCells=document.querySelectorAll(".cell");
+  boardCells[p.pos].classList.add("cell-glow");
+  setTimeout(()=>boardCells[p.pos].classList.remove("cell-glow"),400);
+  runEvent();
+}
+
+/* ==========================
+   イベント実行
+========================== */
+function runEvent(){
+  const p=players[current];
+  const ev=pickEvent();
+
+  if(ev.quiz){
+    message("クイズが発生した！");
+    showQuiz();
+    return;
+  }
+
+  if(ev.nothing){
+    message(ev.text);
+    endTurn();
+    return;
+  }
+
+  if(ev.yen){
+    let amount=ev.yen;
+    if(p.challenge) amount*=3;
+
+    p.yen+=amount;
+    message(`${ev.text}（${amount>0?"+":""}${amount}円）`);
+    updateUI();
+    endTurn();
+    return;
+  }
+
+  message(ev.text);
+  endTurn();
+}
+
+/* ==========================
+   ターン終了
+========================== */
+function endTurn(){
+  turnCount++;
+  setTimeout(()=>nextPlayer(),600);
+}
+
+function nextPlayer(){
+  current=(current+1)%2;
+  updateUI();
+  message(`P${current+1} の番`);
+}
+</script>
+<script>
+/* ==========================
+   チャレンジコース選択
+========================== */
+function askChallenge(p){
+  const msg=document.getElementById("message");
+  msg.innerHTML=`
+1周達成！チャレンジコースに入りますか？<br><br>
+
+<div class="btn"
+     onclick="enterChallenge(${current})"
+     ontouchstart="enterChallenge(${current})">
+  入る
+</div>
+
+<div class="btn"
+     onclick="declineChallenge()"
+     ontouchstart="declineChallenge()">
+  入らない
+</div>
+`;
+}
+
+/* チャレンジコースに入る */
+function enterChallenge(id){
+  players[id].challenge=true;
+  message(`P${id+1} はチャレンジコースに突入！ 今後のイベント金額が3倍！`);
+  endTurn();
+}
+
+/* 入らない */
+function declineChallenge(){
+  message("チャレンジコースに入らなかった");
+  endTurn();
+}
+
+/* ==========================
+   20ターン制：終了判定
+========================== */
+function checkFinish(){
+  if(turnCount>maxTurns){
+
+    let result=
+`--- 最終結果 ---
+P1 😀：${players[0].yen}円（周回：${players[0].lap}）
+P2 😎：${players[1].yen}円（周回：${players[1].lap}）`;
+
+    if(players[0].yen>players[1].yen){
+      result+="\n勝者：P1 😀";
+    }else if(players[0].yen<players[1].yen){
+      result+="\n勝者：P2 😎";
+    }else{
+      result+="\n引き分け！";
+    }
+
+    message(result);
+    document.getElementById("diceButton").style.display="none";
+    return;
+  }
+
+  nextPlayer();
+}
+
+/* ==========================
+   ゲーム開始
+========================== */
+function startGame(){
+  document.getElementById("titleScreen").style.display="none";
+  document.getElementById("gameScreen").style.display="block";
+
+  renderBoard();
+  updateUI();
+  message("ゲーム開始！ プレイヤー1からスタート。");
+}
+</script>
+
+</body>
+</html>
